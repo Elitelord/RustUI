@@ -1,0 +1,24 @@
+[package]
+name = "tmp-slint"
+version = "0.1.0"
+description = "TaskManager+ Lite's UI ported to Slint, running on tmp-model"
+edition = "2024"
+publish = false
+
+# Its own workspace: Slint's dependency graph stays out of the root lab workspace.
+[workspace]
+
+[dependencies]
+tmp-model = { path = "../../crates/tmp-model" }
+# The published release, like any app would use. To try a local fix, add
+# `[patch.crates-io] slint = { path = "../../../slint/api/rs/slint" }` (and the
+# sibling i-slint-* crates it pulls in) instead of editing this line.
+slint = "1.19"
+
+[build-dependencies]
+slint-build = "1.19"
+
+[profile.release]
+# Keep the release build small and fast, like the other ports.
+codegen-units = 1
+lto = "thin"

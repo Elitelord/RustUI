@@ -1,0 +1,139 @@
+// Reusable building blocks for the pages: a card, a key/value detail, a
+// Path-drawn sparkline, the memory composition bar, and the per-core grid.
+// Slint has no chart widget, so the graphs are hand-drawn with `Path`.
+
+import { Theme } from "theme.slint";
+import { CoreBar } from "types.slint";
+
+// A panel with a border and surface background. Content goes in @children.
+export component Card inherits Rectangle {
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        @children
+    }
+}
+
+// One "key  value" detail. The key is muted; the value is monospace.
+export component Kv {
+    in property <string> key;
+    in property <string> value;
+    HorizontalLayout {
+        spacing: 4px;
+        Text { text: root.key; color: Theme.muted; font-size: 12px; }
+        Text { text: root.value; color: Theme.text; font-size: 12px; font-family: Theme.mono-font; }
+    }
+}
+
+// A two-minute sparkline. `line-cmds` / `area-cmds` are SVG path data in a
+// 0..100 x 0..100 viewbox, built in Rust; "" renders nothing.
+export component Sparkline inherits Rectangle {
+    in property <string> line-cmds;
+    in property <string> area-cmds;
+    in property <brush> stroke;
+    in property <brush> fill;
+    height: 56px;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        commands: root.area-cmds;
+        fill: root.fill;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        commands: root.line-cmds;
+        stroke: root.stroke;
+        stroke-width: 1.5px;
+    }
+}
+
+// Windows-style memory composition: In use / Modified / Cached over a track
+// (the remainder is Free). Fractions are 0..1 and sum to <= 1.
+export component StackedBar inherits Rectangle {
+    in property <float> in-use;
+    in property <float> modified;
+    in property <float> cached;
+    height: 14px;
+    border-radius: 3px;
+    background: Theme.track;
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: parent.width * root.in-use;
+        height: parent.height;
+        background: Theme.mem-in-use;
+    }
+    Rectangle {
+        x: parent.width * root.in-use;
+        width: parent.width * root.modified;
+        height: parent.height;
+        background: Theme.mem-modified;
+    }
+    Rectangle {
+        x: parent.width * (root.in-use + root.modified);
+        width: parent.width * root.cached;
+        height: parent.height;
+        background: Theme.mem-cached;
+    }
+}
+
+// A single per-core usage bar, filled from the bottom.
+component CoreCell inherits Rectangle {
+    in property <float> frac;
+    in property <brush> fill;
+    width: 12px;
+    height: 32px;
+    border-radius: 3px;
+    background: Theme.track;
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: parent.width;
+        height: parent.height * root.frac;
+        y: parent.height - self.height;
+        background: root.fill;
+    }
+}
+
+// A horizontal progress bar filled to `frac` (0..1). Caller sets the height.
+export component Bar inherits Rectangle {
+    in property <float> frac;
+    in property <brush> fill;
+    border-radius: self.height / 2;
+    background: Theme.track;
+    clip: true;
+    Rectangle {
+        x: 0;
+        y: 0;
+        height: parent.height;
+        width: parent.width * Math.clamp(root.frac, 0, 1);
+        border-radius: parent.height / 2;
+        background: root.fill;
+    }
+}
+
+// The wrapped row of per-core bars. Typical core counts fit on one line.
+export component CoreGrid {
+    in property <[CoreBar]> cores;
+    HorizontalLayout {
+        spacing: 4px;
+        alignment: start;
+        for core in root.cores: CoreCell {
+            frac: core.frac;
+            fill: core.color;
+        }
+    }
+}

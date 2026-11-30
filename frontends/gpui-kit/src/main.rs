@@ -33,7 +33,7 @@ fn main() {
 
         let always_on_top = saved.always_on_top;
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::centered(size(px(1100.), px(740.)), cx)),
+            window_bounds: Some(WindowBounds::centered(None, size(px(1100.), px(740.)), cx)),
             window_min_size: Some(size(px(720.), px(480.))),
             titlebar: Some(TitlebarOptions {
                 title: Some("TaskManager+ Lite (gpui-kit lab)".into()),

@@ -1,0 +1,44 @@
+// Dark-only theme. Surfaces, text and accents are the port's own (lite is
+// dark-only, like the gpui-kit port). Series and status colors match
+// tmp_model::palette exactly so graphs read the same across every port.
+
+export global Theme {
+    // Surfaces / text (this port's own dark tokens).
+    out property <color> bg: #0d1017;
+    out property <color> surface: #171b22;
+    out property <color> border: #2a2f3a;
+    out property <color> text: #e6e8eb;
+    out property <color> muted: #8b919c;
+    out property <color> accent: #5b9cf6;
+    out property <color> danger: #ef4444;
+    out property <color> selection: #273041;
+    out property <color> stripe: #12151c;
+    // A faint fill for the empty part of bars and free memory.
+    out property <color> track: #8b919c40;
+
+    // Series colors (from tmp_model::palette).
+    out property <color> cpu: #5b9cf6;
+    out property <color> memory: #a78bfa;
+    out property <color> disk: #34d399;
+    out property <color> network: #f59e0b;
+    out property <color> gpu: #f472b6;
+    out property <color> npu: #0d9488;
+
+    // Memory composition bar segments.
+    out property <color> mem-in-use: #5b9cf6;   // = cpu
+    out property <color> mem-modified: #f59e0b;  // = warn
+    out property <color> mem-cached: #0d9488;    // = npu
+
+    // Fonts.
+    out property <string> ui-font: "Segoe UI Variable";
+    out property <string> mono-font: "Cascadia Mono";
+
+    // Process-table column widths. Name flexes; the rest are fixed.
+    out property <length> col-cpu: 80px;
+    out property <length> col-mem: 100px;
+    out property <length> col-gpu: 70px;
+    out property <length> col-disk: 100px;
+    out property <length> col-net: 100px;
+    out property <length> name-min: 200px;
+    out property <length> row-height: 28px;
+}

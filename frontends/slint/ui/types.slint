@@ -1,0 +1,141 @@
+// Data structs the Rust side fills each tick and hands to the pages. All text
+// is pre-formatted in Rust (via tmp_model::fmt) and all level colors are
+// pre-resolved (via tmp_model::palette), so the markup stays dumb. An empty
+// string means "hide this field", matching lite's `.when(...)` conditionals.
+
+// One process-table row. `is-group` picks group vs. child rendering.
+export struct RowData {
+    is-group: bool,
+    has-expander: bool,
+    expanded: bool,
+    group-name: string,   // key for the toggle-group callback
+    name-text: string,    // group name, or child "Role — title"
+    count: int,           // instances in the group; > 1 shows "(N)"
+    cpu: string,
+    cpu-color: brush,
+    mem: string,
+    gpu: string,          // "" = blank
+    gpu-color: brush,
+    disk: string,         // "" = blank
+    net: string,          // "" = blank
+    label: string,        // full screen-reader line for the row
+    pid: int,             // single-process PID, or -1 for a multi-process group
+    end-label: string,    // context-menu action text ("End task" / "End task (all N)")
+}
+
+// The five live stats above the pages.
+export struct HeaderStats {
+    cpu: string,
+    cpu-color: brush,
+    mem: string,
+    mem-color: brush,
+    gpu: string,
+    gpu-color: brush,
+    disk: string,
+    net: string,
+}
+
+// One per-core usage bar on the Performance CPU card.
+export struct CoreBar {
+    frac: float,          // 0..1 fill height
+    color: brush,         // resolved from the CORE threshold
+}
+
+// One power-flow row on the Battery page (Input / Output / Net).
+export struct FlowRow {
+    label: string,
+    frac: float,          // 0..1 of the shared scale
+    value: string,        // "12.3 W"
+    color: brush,
+}
+
+// One "key  value" detail row (Battery details list).
+export struct KvRow {
+    key: string,
+    value: string,
+}
+
+// Everything the Battery page draws, built once per tick.
+export struct BatteryData {
+    has-battery: bool,
+    pct: string,          // "73%"
+    pct-color: brush,
+    pct-frac: float,      // 0..1
+    status: string,       // "Charging" / "On battery"
+    flows: [FlowRow],
+    health-present: bool,
+    health: string,       // "89%"
+    health-color: brush,
+    health-frac: float,   // 0..1
+    details: [KvRow],
+}
+
+// Everything the Performance page draws, built once per tick. Sparkline
+// `*-line` / `*-area` are SVG path command strings in a 0..100 x 0..100
+// viewbox; "" means not enough history yet.
+export struct PerfData {
+    // CPU
+    cpu-value: string,
+    cpu-name: string,
+    cpu-line: string,
+    cpu-area: string,
+    cores: string,
+    threads: string,
+    base: string,
+    current: string,
+    max: string,
+    l1: string,
+    l2: string,
+    l3: string,
+    core-bars: [CoreBar],
+    // Memory
+    mem-value: string,
+    mem-line: string,
+    mem-area: string,
+    mem-in-use-frac: float,
+    mem-modified-frac: float,
+    mem-cached-frac: float,
+    mem-free-frac: float,
+    mem-in-use: string,
+    mem-modified: string,
+    mem-cached: string,
+    mem-free: string,
+    mem-available: string,
+    mem-committed: string,
+    mem-paged: string,
+    mem-nonpaged: string,
+    // GPU
+    gpu-value: string,
+    gpu-name: string,
+    gpu-line: string,
+    gpu-area: string,
+    gpu-type: string,
+    gpu-vram: string,
+    gpu-shared: string,
+    gpu-temp: string,
+    gpu-3d: string,
+    gpu-compute: string,
+    // Disk
+    disk-value: string,
+    disk-line: string,
+    disk-area: string,
+    disk-read: string,
+    disk-write: string,
+    disk-active: string,
+    disk-queue: string,
+    // Network
+    net-value: string,
+    net-line: string,
+    net-area: string,
+    net-send: string,
+    net-recv: string,
+    net-link: string,
+    // NPU (only shown when present)
+    npu-present: bool,
+    npu-value: string,
+    npu-name: string,
+    npu-line: string,
+    npu-area: string,
+    npu-dedicated: string,
+    npu-shared: string,
+}

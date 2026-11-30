@@ -1,6 +1,6 @@
 # frontends/gpui-kit
 
-TaskManager+ Lite's UI ported to [gpui-kit](https://github.com/longbridge/gpui-kit) 0.10.0 (from crates.io), running on `tmp-model`. All four lite pages are ported: Processes, Performance, Battery and Settings.
+TaskManager+ Lite's UI ported to [gpui-kit](https://github.com/longbridge/gpui-kit) 0.11.0 (from crates.io), running on `tmp-model`. All four lite pages are ported: Processes, Performance, Battery and Settings.
 
 ```bash
 cargo run --release
@@ -35,14 +35,13 @@ Each one marks a gap in gpui-kit or GPUI.
 | Workaround | Why | Status |
 |---|---|---|
 | Group rows get `aria_expanded` and Expand/Collapse handlers in `render_tr` | The table has no built-in notion of expandable rows | Delegate-side by design |
-| The selection is moved back onto the selected process after every update, then the pending scroll is cancelled (`vertical_scroll_handle.0.borrow_mut().deferred_scroll_to_item = None`) | The table selects by row index, and `set_selected_row` scrolls an off-screen row into view. Without the cancel, a table you've scrolled away from snaps back whenever a refresh moves the selected process (checked headlessly 2026-11-04: offset −3840 px → 0). There's no way to select without scrolling except through GPUI's scroll state. | Reported as longbridge/gpui-kit#4044; fixed by #4046 (merged 2026-11-19, not yet released), which stops `set_selected_*` from scrolling. Drop this workaround once that ships. |
-| `.with_assets(gpui_kit::assets::Assets)` on the application | Without it every icon renders as blank space, with no warning. The `hello_world` example and the crate docs omit it. | Not yet reported |
+| `.with_assets(gpui_kit::assets::Assets)` on the application | Without it every icon renders as blank space, with no warning. The `hello_world` example omitted it. | Reported as longbridge/gpui-kit#4070; fixed by #4075 (in 0.11.0): in debug builds `Icon` now warns once per unresolved path, and the `hello_world` example passes the assets |
 | Bar tracks and free memory use `muted_foreground.opacity(0.25)` | In the dark theme, `muted` and `border` are within a few shades of the card background | Cosmetic |
 | Always on top sets `HWND_TOPMOST` on the native window | GPUI only has `WindowKind::PopUp`, which on Windows is a captionless tool window with no taskbar button | GPUI gap |
 
 ## Accessibility
 
-What Windows UI Automation sees on each page (Processes via `bench/a11y.ps1`; Performance and Battery via a repeated-read UIA probe, see the note below; measured on 0.10.0, 2026-11-19):
+What Windows UI Automation sees on each page (Processes via `bench/a11y.ps1`; Performance and Battery via a repeated-read UIA probe, see the note below; measured on 0.10.0, 2026-11-19 — the figures carry over to 0.11.0 unchanged, as none of the components the lab uses, DataTable, Label, Sidebar, Input and Settings, changed accessibility in 0.11.0):
 
 | Page | Elements | Named | Focusable | What's exposed |
 |---|---:|---:|---:|---|
@@ -63,10 +62,11 @@ The single-shot `bench/a11y.ps1` is unreliable for the static Performance and Ba
   - Once the grid has focus, Tab, Shift+Tab and Escape can't leave it: `DataTable` binds Tab to "select next column". Reported as longbridge/gpui-kit#3788 and fixed in 0.9.1 by #3800 (checked in the lab on the PR's branch, 2026-11-04).
 - **0.9.1** (longbridge/gpui-kit#3773): rows are named after their cells, with no lab change, since the lab already implements `cell_label`. Named elements on Processes went from 88 to 109.
 - **0.10.0** (longbridge/gpui-kit#3937): `Label` exposes its text to assistive technology. The lab draws all its plain text through `Label` (the `text()` helper), so Performance and Battery now expose their cards' text (2 → 89 and 4 → 39 named). The issue and fix came from this lab's audit.
-- **Pending** (longbridge/gpui-kit#4046, merged, not yet released): `set_selected_*` no longer scrolls the selection into view. Once released, the lab can drop its `sync_selection` workaround that clears GPUI's `deferred_scroll_to_item` (see the workarounds table). Fixes the lab's #4044.
+- **0.11.0** (longbridge/gpui-kit#4046): `set_selected_*` no longer scrolls the selection into view, so the lab dropped its `sync_selection` workaround that cleared GPUI's `deferred_scroll_to_item` (see *Removed workarounds*). Fixes the lab's #4044. Same release carried #4075 (the `.with_assets` debug warning, the lab's #4070). The bump needed one source change: `WindowBounds::centered` now takes a leading `Option<DisplayId>` (upstream GPUI; passed `None`).
 
 ### Removed workarounds
 
+- **0.11.0** (longbridge/gpui-kit#4046) stopped `set_selected_*` from scrolling the selection into view, so the lab no longer reaches into GPUI's `UniformListScrollState` to clear `deferred_scroll_to_item` after re-selecting a process. `sync_selection` now just calls `set_selected_row`, and a table the user has scrolled away from stays put across refreshes. This was the lab's #4044.
 - **0.8.1** made two lab workarounds unnecessary:
   - `DataTable` now applies `Column::text_right()` (longbridge/gpui-kit#3617), so the numeric columns no longer align themselves.
   - It now exposes grid, header and cell roles, and `TableDelegate::cell_label` names cells (longbridge/gpui-kit#3667). On 0.8.0 the lab put one sentence per row in an `aria_label`, which got 29 elements named. On 0.8.1 the table exposes 153 elements: 88 named, the rest blank cells.

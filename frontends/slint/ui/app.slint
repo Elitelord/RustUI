@@ -1,0 +1,195 @@
+// The window shell: a left sidebar, a live header stats strip, and the page
+// switch. Dark-only (lite is dark-only). The Rust side owns all state; this
+// file renders properties and bubbles callbacks up to the root, which is the
+// only surface Rust talks to.
+
+import { Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { HeaderStats, RowData, PerfData, BatteryData } from "types.slint";
+import { ProcessesPage } from "processes.slint";
+import { PerformancePage } from "perf.slint";
+import { BatteryPage } from "battery.slint";
+import { SettingsPage } from "settings.slint";
+
+component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    callback clicked <=> ta.clicked;
+    height: 34px;
+    border-radius: 6px;
+    background: root.active ? Theme.selection : transparent;
+    ta := TouchArea { mouse-cursor: pointer; }
+    HorizontalLayout {
+        padding-left: 10px;
+        Text {
+            text: root.label;
+            color: root.active ? Theme.text : Theme.muted;
+            font-size: 13px;
+            font-weight: root.active ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component StatItem {
+    in property <string> label;
+    in property <string> value;
+    in property <brush> color;
+    HorizontalLayout {
+        spacing: 6px;
+        Text { text: root.label; color: Theme.muted; font-size: 12px; font-family: Theme.mono-font; vertical-alignment: center; }
+        Text { text: root.value; color: root.color; font-size: 12px; font-family: Theme.mono-font; vertical-alignment: center; }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "TaskManager+ Lite (slint lab)";
+    default-font-family: Theme.ui-font;
+    preferred-width: 1100px;
+    preferred-height: 740px;
+    min-width: 720px;
+    min-height: 480px;
+    background: Theme.bg;
+    // Drive Window's built-in always-on-top from our own property.
+    always-on-top: root.keep-on-top;
+
+    // --- State owned by Rust ---
+    in property <int> current-page: 0;
+    in property <bool> has-data: false;
+    in property <string> poll-error;
+    in property <HeaderStats> stats;
+    // Processes
+    in property <[RowData]> rows;
+    in property <int> group-count;
+    in property <int> process-count;
+    in property <int> selected-index: -1;
+    in property <int> sort-col: 1;
+    in property <bool> sort-asc: false;
+    in property <bool> has-selection: false;
+    in property <string> message;
+    in-out property <string> filter;
+    // Performance
+    in property <PerfData> perf;
+    // Battery
+    in property <BatteryData> battery;
+    // Settings
+    in property <[string]> refresh-choices;
+    in property <int> refresh-index;
+    in property <[string]> page-choices;
+    in property <int> page-index;
+    in property <bool> keep-on-top;
+
+    // --- Callbacks handled by Rust ---
+    callback nav(int);
+    callback sort-by(int);
+    callback toggle-group(string);
+    callback row-clicked(int);
+    callback end-task();
+    callback dismiss();
+    callback filter-changed(string);
+    callback set-refresh(int);
+    callback set-page(int);
+    callback set-always-on-top(bool);
+
+    init => { Palette.color-scheme = ColorScheme.dark; }
+
+    HorizontalLayout {
+        spacing: 0px;
+
+        // Sidebar.
+        Rectangle {
+            width: 180px;
+            background: Theme.bg;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 2px;
+                alignment: start;
+                HorizontalLayout {
+                    padding-bottom: 8px;
+                    Text { text: "TaskManager"; color: Theme.text; font-size: 15px; font-weight: 600; }
+                    Text { text: "+"; color: Theme.accent; font-size: 15px; font-weight: 600; }
+                }
+                NavItem { label: "Processes"; active: root.current-page == 0; clicked => { root.nav(0); } }
+                NavItem { label: "Performance"; active: root.current-page == 1; clicked => { root.nav(1); } }
+                NavItem { label: "Battery"; active: root.current-page == 2; clicked => { root.nav(2); } }
+                NavItem { label: "Settings"; active: root.current-page == 3; clicked => { root.nav(3); } }
+            }
+        }
+
+        // Main column.
+        VerticalLayout {
+            spacing: 0px;
+
+            // Header stats strip.
+            Rectangle {
+                height: 46px;
+                background: Theme.bg;
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 20px;
+                    alignment: start;
+                    if !root.has-data: Text { text: "—"; color: Theme.muted; vertical-alignment: center; }
+                    if root.has-data: StatItem { label: "CPU"; value: root.stats.cpu; color: root.stats.cpu-color; }
+                    if root.has-data: StatItem { label: "Memory"; value: root.stats.mem; color: root.stats.mem-color; }
+                    if root.has-data: StatItem { label: "GPU"; value: root.stats.gpu; color: root.stats.gpu-color; }
+                    if root.has-data: StatItem { label: "Disk"; value: root.stats.disk; color: Theme.accent; }
+                    if root.has-data: StatItem { label: "Net"; value: root.stats.net; color: Theme.accent; }
+                }
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+            }
+
+            // Page content.
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.bg;
+                VerticalLayout {
+                    padding: 12px;
+
+                    if !root.has-data: VerticalLayout {
+                        alignment: center;
+                        Text { text: "Reading system data…"; color: Theme.muted; horizontal-alignment: center; }
+                        if root.poll-error != "": Text { text: root.poll-error; color: Theme.danger; horizontal-alignment: center; }
+                    }
+
+                    if root.has-data && root.current-page == 0: ProcessesPage {
+                        rows: root.rows;
+                        group-count: root.group-count;
+                        process-count: root.process-count;
+                        selected-index: root.selected-index;
+                        sort-col: root.sort-col;
+                        sort-asc: root.sort-asc;
+                        has-selection: root.has-selection;
+                        message: root.message;
+                        filter <=> root.filter;
+                        sort-by(i) => { root.sort-by(i); }
+                        toggle-group(n) => { root.toggle-group(n); }
+                        row-clicked(i) => { root.row-clicked(i); }
+                        end-task() => { root.end-task(); }
+                        dismiss() => { root.dismiss(); }
+                        filter-changed(t) => { root.filter-changed(t); }
+                    }
+
+                    if root.has-data && root.current-page == 1: PerformancePage {
+                        data: root.perf;
+                    }
+
+                    if root.has-data && root.current-page == 2: BatteryPage {
+                        data: root.battery;
+                    }
+
+                    if root.has-data && root.current-page == 3: SettingsPage {
+                        refresh-choices: root.refresh-choices;
+                        refresh-index: root.refresh-index;
+                        page-choices: root.page-choices;
+                        page-index: root.page-index;
+                        always-on-top: root.keep-on-top;
+                        set-refresh(i) => { root.set-refresh(i); }
+                        set-page(i) => { root.set-page(i); }
+                        set-always-on-top(b) => { root.set-always-on-top(b); }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -40,6 +40,7 @@ Same window size and 1 s refresh throughout. The lab builds are TaskManager+ Lit
 | egui 0.36 lab (synthetic, no accesskit) | 32.4 | 74.5 | 133.1 | 0.77 | 7.28 |
 | egui 0.36 lab (synthetic, accesskit) | 22.0 | 74.4 | 133.7 | 0.62 | 7.69 |
 | gpui-kit 0.8.1 lab (synthetic) | 203 | 34.2 | 78.1 | 2.26 | 24.61 |
+| slint 1.19 lab (synthetic) | 27.6 | 107.7 | 149.7 | 1.34 | 16.51 |
 
 What this shows:
 
@@ -51,6 +52,7 @@ What this shows:
 - **gpui-kit idles at about 1.8 % of a core regardless of updates, because GPUI wakes on every vsync.** At a 5 s refresh it still measured 1.89 %, against 2.26 % at 1 s (diagnostic run, not recorded here), so the once-a-second redraw isn't the cost. Per-thread sampling shows the main thread running at the display rate. On Windows, GPUI's `VSyncProvider` thread invalidates every window after each vblank, and each wake runs a frame check even when nothing changed. GPUI does the same on macOS while a window is visible, so this baseline is by design.
 - **A minimized gpui-kit window doesn't get cheaper.** Unlike macOS, which stops its display link for hidden windows, GPUI on Windows keeps invalidating minimized ones: the lab measured 3.91 % visible and 3.36 % minimized (egui: 1.98 % and 0.42 %). Patching GPUI to skip hidden and minimized windows brought minimized down to 0.70 % without changing visible CPU, and drawing resumes on restore. Diagnostic runs with `threads.ps1` (CPU per named thread, `-Minimize` to minimize first; 3 runs of 20 s each), not recorded in `results.jsonl`. Reported upstream as [zed-industries/zed#66221](https://github.com/zed-industries/zed/issues/66221). Counting messages showed that a minimized window runs no GPUI frame: each wake is a `WM_PAINT` that falls through to `DefWindowProcW`, which costs about 0.19 ms, more than a visible no-change frame check (about 0.11 ms). The patch, the message counters and their results are in `repros/gpui-idle-vsync/`.
 - **gpui-kit's 203 ms startup is real.** Unlike egui, its window appears with its first frame drawn.
+- **Slint starts fast and idles low.** 27.6 ms to a visible window and 1.34 % of a core idle at a 1 s tick, with 107.7 MB private WS (about egui's footprint, single process). Slint is retained-mode and repaints only on the telemetry tick, so the once-a-second redraw — including the hand-drawn `Path` sparklines — is cheap (1.56 % on the Performance page). The feared 1.18+ OpenGL-probe startup cost ([#13762](https://github.com/slint-ui/slint/issues/13762)) wasn't visible here.
 
 ## Accessibility
 
@@ -70,8 +72,13 @@ Walks the UI Automation tree under the app's window, the same tree Narrator, NVD
 | gpui-kit 0.9.0 lab (synthetic) | 153 | 88 | 2 |
 | gpui-kit 0.9.1 lab (synthetic) | 153 | 109 | 2 |
 | gpui-kit 0.10.0 lab (synthetic) | 164 | 119 | 2 |
+| slint 1.19 lab (synthetic, Processes) | 207 | 154 | 2 |
 
-With accesskit, screen readers can finally see the window's contents, but the structure is weak (see `a11y-trees/egui-0.36-lab-synthetic-accesskit.txt`):
+Slint (per-page trees in `a11y-trees/slint-1.19-*-synthetic.txt`; counts from `bench/a11y.ps1` per page: Processes 207/154/2, Performance 80/80/0, Battery 41/41/0, Settings 28/25/2):
+
+- **Text is exposed for free.** Slint's `Text` elements carry an accessibility node automatically (role `text`, label = the text), so no per-string wrapper is needed, unlike the gpui-kit port. The Performance (80 named) and Battery (41 named) pages are fully readable with no extra work.
+- **But the table has no grid structure.** The Processes tree is `Text ×204, Edit ×1, Button ×1, List ×1` — the custom table is a single `List` of `Text` rows with **no row, cell or column-header roles**, because Slint's `AccessibleRole` enum has none. A screen reader can read each row's text but can't say which number is which column, and the rows aren't even exposed as list items. Same class of gap as egui's flat-`Text` table and the pre-0.8.1 gpui-kit table. (Candidate upstream contribution; repro in `repros/slint-table-a11y/`.)
+- **The table isn't keyboard-focusable.** Only the filter `Edit` and the End-task `Button` are focus stops (2 focusable); the `ListView` rows can't be reached by keyboard or by a screen reader's focus, so there's no row-by-row navigation. The Path-drawn sparklines, per-core bars and memory bar expose no node (expected — they're custom drawing).
 
 - The process table is a flat list of `Text` elements. It has no table, row or column structure, so a screen reader can't say which numbers belong to which process. (An earlier version of `a11y.ps1` printed the window's top-level elements in reverse, which made the table look bottom-up. Fixed on 2026-10-22; the counts were unaffected.)
 - The painter-drawn expander arrows are focusable `Custom` elements with no name.

@@ -1,0 +1,25 @@
+// Minimal repro: a built-in StandardTableView. On Windows its UI Automation
+// tree has no row / cell / column-header roles — the rows read as plain text
+// with no grid structure, because Slint's AccessibleRole enum has no
+// TableRow / TableCell / ColumnHeader variants (only Table / List / Text).
+
+import { StandardTableView } from "std-widgets.slint";
+
+export component Demo inherits Window {
+    title: "Slint StandardTableView a11y repro";
+    preferred-width: 480px;
+    preferred-height: 240px;
+
+    StandardTableView {
+        columns: [
+            { title: "Process" },
+            { title: "CPU" },
+            { title: "Memory" },
+        ];
+        rows: [
+            [ { text: "chrome.exe" }, { text: "12.3%" }, { text: "1.77 GB" } ],
+            [ { text: "code.exe" }, { text: "4.1%" }, { text: "980 MB" } ],
+            [ { text: "explorer.exe" }, { text: "0.2%" }, { text: "120 MB" } ],
+        ];
+    }
+}

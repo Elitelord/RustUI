@@ -1,0 +1,74 @@
+// The Settings page. Mirrors lite's Settings: refresh rate (retimes the live
+// poll thread), default page, and always-on-top. Changes are applied and saved
+// by the Rust side to the same JSON lite uses.
+
+import { ComboBox, Switch } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Card } from "widgets.slint";
+
+// One settings row: a label + description on the left, a control on the right.
+component Row {
+    in property <string> title;
+    in property <string> description;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: root.title; color: Theme.text; font-size: 13px; }
+            Text { text: root.description; color: Theme.muted; font-size: 11px; }
+        }
+        @children
+    }
+}
+
+export component SettingsPage inherits VerticalLayout {
+    in property <[string]> refresh-choices;
+    in property <int> refresh-index;
+    in property <[string]> page-choices;
+    in property <int> page-index;
+    in property <bool> always-on-top;
+    callback set-refresh(int);
+    callback set-page(int);
+    callback set-always-on-top(bool);
+    spacing: 12px;
+
+    Text { text: "Settings"; color: Theme.text; font-size: 18px; font-weight: 600; }
+
+    Card {
+        Text { text: "Lite window"; color: Theme.text; font-weight: 600; font-size: 13px; }
+        Text {
+            text: "Preferences for the lite window. Stored separately from the main app.";
+            color: Theme.muted; font-size: 11px;
+        }
+
+        Row {
+            title: "Refresh rate";
+            description: "How often telemetry is polled. Slower saves CPU.";
+            ComboBox {
+                width: 140px;
+                model: root.refresh-choices;
+                current-index: root.refresh-index;
+                selected => { root.set-refresh(self.current-index); }
+            }
+        }
+        Row {
+            title: "Default page";
+            description: "Which page opens when the lite window launches.";
+            ComboBox {
+                width: 140px;
+                model: root.page-choices;
+                current-index: root.page-index;
+                selected => { root.set-page(self.current-index); }
+            }
+        }
+        Row {
+            title: "Always on top";
+            description: "Keep the lite window above other windows (applies on next launch).";
+            Switch {
+                checked: root.always-on-top;
+                toggled => { root.set-always-on-top(self.checked); }
+            }
+        }
+    }
+}

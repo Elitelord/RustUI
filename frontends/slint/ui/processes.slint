@@ -1,0 +1,231 @@
+// The Processes page: a toolbar, an optional End-task banner, a sortable
+// column header, and a virtualized, grouped, expandable table built on
+// `ListView`. Grouping / sort / selection all come from tmp_model::groups via
+// the Rust side; this file only renders what it is handed.
+
+import { LineEdit, Button, ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { RowData } from "types.slint";
+
+// A clickable column header with a sort arrow when active.
+component HeaderCell inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    in property <bool> asc;
+    in property <bool> numeric;   // right-align numeric columns
+    callback clicked <=> ta.clicked;
+    height: 26px;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        HorizontalLayout {
+            spacing: 2px;
+            alignment: root.numeric ? end : start;
+            Text {
+                text: root.label;
+                color: root.active ? Theme.text : Theme.muted;
+                font-size: 12px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            if root.active: Text {
+                text: root.asc ? "▲" : "▼";
+                color: Theme.accent;
+                font-size: 9px;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// One numeric (right-aligned, monospace) cell of fixed width.
+component NumCell inherits Rectangle {
+    in property <string> text;
+    in property <brush> fg;
+    Text {
+        width: 100%;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        text: root.text;
+        color: root.fg;
+        font-size: 12px;
+        font-family: Theme.mono-font;
+    }
+}
+
+export component ProcessesPage inherits VerticalLayout {
+    in property <[RowData]> rows;
+    in property <int> group-count;
+    in property <int> process-count;
+    in property <int> selected-index: -1;
+    in property <int> sort-col: 1;     // default sort is CPU (column 1)
+    in property <bool> sort-asc: false;
+    in property <bool> has-selection: false;
+    in property <string> message;
+    in-out property <string> filter;
+
+    callback sort-by(int);
+    callback toggle-group(string);
+    callback row-clicked(int);
+    callback end-task();
+    callback dismiss();
+    callback filter-changed(string);
+
+    spacing: 8px;
+
+    // Toolbar.
+    HorizontalLayout {
+        spacing: 8px;
+        height: 30px;
+        LineEdit {
+            width: 220px;
+            placeholder-text: "Filter by name…";
+            text <=> root.filter;
+            edited(t) => { root.filter-changed(t); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Text {
+            text: root.group-count + " apps · " + root.process-count + " processes";
+            color: Theme.muted;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+        Button {
+            text: "End task";
+            enabled: root.has-selection;
+            clicked => { root.end-task(); }
+        }
+    }
+
+    // End-task banner (lab build: inert, just reports).
+    if root.message != "": Rectangle {
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.danger;
+        height: 36px;
+        HorizontalLayout {
+            padding: 8px;
+            spacing: 8px;
+            Text {
+                text: root.message;
+                color: Theme.text;
+                font-size: 12px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Button { text: "Dismiss"; clicked => { root.dismiss(); } }
+        }
+    }
+
+    // Column header.
+    Rectangle {
+        height: 26px;
+        border-width: 0px;
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 0px;
+            HeaderCell {
+                horizontal-stretch: 1;
+                min-width: Theme.name-min;
+                label: "Name"; numeric: false;
+                active: root.sort-col == 0; asc: root.sort-asc;
+                clicked => { root.sort-by(0); }
+            }
+            HeaderCell {
+                width: Theme.col-cpu; label: "CPU"; numeric: true;
+                active: root.sort-col == 1; asc: root.sort-asc;
+                clicked => { root.sort-by(1); }
+            }
+            HeaderCell {
+                width: Theme.col-mem; label: "Memory"; numeric: true;
+                active: root.sort-col == 2; asc: root.sort-asc;
+                clicked => { root.sort-by(2); }
+            }
+            HeaderCell {
+                width: Theme.col-gpu; label: "GPU"; numeric: true;
+                active: root.sort-col == 3; asc: root.sort-asc;
+                clicked => { root.sort-by(3); }
+            }
+            HeaderCell {
+                width: Theme.col-disk; label: "Disk"; numeric: true;
+                active: root.sort-col == 4; asc: root.sort-asc;
+                clicked => { root.sort-by(4); }
+            }
+            HeaderCell {
+                width: Theme.col-net; label: "Network"; numeric: true;
+                active: root.sort-col == 5; asc: root.sort-asc;
+                clicked => { root.sort-by(5); }
+            }
+        }
+    }
+
+    // Table body.
+    ListView {
+        vertical-stretch: 1;
+        for row[i] in root.rows: Rectangle {
+            height: Theme.row-height;
+            background: i == root.selected-index
+                ? Theme.selection
+                : (Math.mod(i, 2) == 1 ? Theme.stripe : transparent);
+            // a11y: Slint has no row/cell roles, so the row is a text node
+            // carrying the full line; group rows expose expand/collapse.
+            accessible-role: text;
+            accessible-label: row.label;
+            accessible-expandable: row.has-expander;
+            accessible-expanded: row.expanded;
+            accessible-action-expand => { root.toggle-group(row.group-name); }
+
+            // Row click selects (below the content, so the expander wins its taps).
+            TouchArea { clicked => { root.row-clicked(i); } }
+
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 0px;
+
+                // Name cell.
+                HorizontalLayout {
+                    horizontal-stretch: 1;
+                    min-width: Theme.name-min;
+                    spacing: 4px;
+                    padding-left: row.is-group ? 0px : 30px;
+
+                    if row.is-group && row.has-expander: TouchArea {
+                        width: 16px;
+                        mouse-cursor: pointer;
+                        clicked => { root.toggle-group(row.group-name); }
+                        Text {
+                            text: row.expanded ? "▼" : "▶";
+                            color: Theme.muted;
+                            font-size: 9px;
+                            vertical-alignment: center;
+                            horizontal-alignment: center;
+                        }
+                    }
+                    if row.is-group && !row.has-expander: Rectangle { width: 16px; }
+
+                    Text {
+                        text: row.name-text;
+                        color: row.is-group ? Theme.text : Theme.muted;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    if row.count > 1: Text {
+                        text: "(" + row.count + ")";
+                        color: Theme.muted;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                }
+
+                NumCell { width: Theme.col-cpu; text: row.cpu; fg: row.cpu-color; }
+                NumCell { width: Theme.col-mem; text: row.mem; fg: Theme.text; }
+                NumCell { width: Theme.col-gpu; text: row.gpu; fg: row.gpu-color; }
+                NumCell { width: Theme.col-disk; text: row.disk; fg: Theme.accent; }
+                NumCell { width: Theme.col-net; text: row.net; fg: Theme.accent; }
+            }
+        }
+    }
+}

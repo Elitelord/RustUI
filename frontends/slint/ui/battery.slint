@@ -1,0 +1,75 @@
+// The Battery page: two columns. The left card has the charge headline, a
+// charge bar, the power-flow bars (Input / Output / Net) and a health bar; the
+// right card lists the numeric details. All values come pre-formatted in
+// `BatteryData`.
+
+import { Theme } from "theme.slint";
+import { Card, Bar } from "widgets.slint";
+import { BatteryData, FlowRow, KvRow } from "types.slint";
+
+// One power-flow row: label, bar, watts.
+component FlowRowView {
+    in property <string> label;
+    in property <float> frac;
+    in property <string> value;
+    in property <brush> color;
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: root.label; color: Theme.muted; font-size: 12px; width: 52px; vertical-alignment: center; }
+        Bar { frac: root.frac; fill: root.color; height: 10px; horizontal-stretch: 1; }
+        Text {
+            text: root.value; color: root.color; width: 64px;
+            horizontal-alignment: right; font-size: 12px; font-family: Theme.mono-font;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component BatteryPage inherits VerticalLayout {
+    in property <BatteryData> data;
+    spacing: 12px;
+
+    Text { text: "Battery"; color: Theme.text; font-size: 18px; font-weight: 600; }
+
+    if !root.data.has-battery: Text { text: "No battery detected."; color: Theme.muted; font-size: 12px; }
+
+    if root.data.has-battery: HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+
+        // Left: visuals.
+        Card {
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 12px;
+                Text { text: root.data.pct; color: root.data.pct-color; font-size: 30px; font-weight: 600; }
+                Text { text: root.data.status; color: Theme.muted; font-size: 13px; vertical-alignment: bottom; }
+            }
+            Bar { frac: root.data.pct-frac; fill: root.data.pct-color; height: 10px; }
+
+            Text { text: "Power flow"; color: Theme.text; font-weight: 600; font-size: 13px; }
+            for f in root.data.flows: FlowRowView {
+                label: f.label;
+                frac: f.frac;
+                value: f.value;
+                color: f.color;
+            }
+
+            if root.data.health-present: HorizontalLayout {
+                Text { text: "Battery health"; color: Theme.text; font-weight: 600; font-size: 13px; horizontal-stretch: 1; }
+                Text { text: root.data.health; color: root.data.health-color; font-size: 12px; font-family: Theme.mono-font; }
+            }
+            if root.data.health-present: Bar { frac: root.data.health-frac; fill: root.data.health-color; height: 8px; }
+        }
+
+        // Right: details.
+        Card {
+            horizontal-stretch: 1;
+            Text { text: "Details"; color: Theme.text; font-weight: 600; font-size: 13px; }
+            for d in root.data.details: HorizontalLayout {
+                Text { text: d.key; color: Theme.muted; font-size: 12px; horizontal-stretch: 1; }
+                Text { text: d.value; color: Theme.text; font-size: 12px; font-family: Theme.mono-font; }
+            }
+        }
+    }
+}
