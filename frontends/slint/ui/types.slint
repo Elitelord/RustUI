@@ -71,14 +71,13 @@ export struct BatteryData {
 }
 
 // Everything the Performance page draws, built once per tick. Sparkline
-// `*-line` / `*-area` are SVG path command strings in a 0..100 x 0..100
-// viewbox; "" means not enough history yet.
+// `*-bars` are normalized 0..1 column heights, oldest first; empty until there
+// is history.
 export struct PerfData {
     // CPU
     cpu-value: string,
     cpu-name: string,
-    cpu-line: string,
-    cpu-area: string,
+    cpu-bars: [float],
     cores: string,
     threads: string,
     base: string,
@@ -90,8 +89,7 @@ export struct PerfData {
     core-bars: [CoreBar],
     // Memory
     mem-value: string,
-    mem-line: string,
-    mem-area: string,
+    mem-bars: [float],
     mem-in-use-frac: float,
     mem-modified-frac: float,
     mem-cached-frac: float,
@@ -107,8 +105,7 @@ export struct PerfData {
     // GPU
     gpu-value: string,
     gpu-name: string,
-    gpu-line: string,
-    gpu-area: string,
+    gpu-bars: [float],
     gpu-type: string,
     gpu-vram: string,
     gpu-shared: string,
@@ -117,16 +114,14 @@ export struct PerfData {
     gpu-compute: string,
     // Disk
     disk-value: string,
-    disk-line: string,
-    disk-area: string,
+    disk-bars: [float],
     disk-read: string,
     disk-write: string,
     disk-active: string,
     disk-queue: string,
     // Network
     net-value: string,
-    net-line: string,
-    net-area: string,
+    net-bars: [float],
     net-send: string,
     net-recv: string,
     net-link: string,
@@ -134,8 +129,7 @@ export struct PerfData {
     npu-present: bool,
     npu-value: string,
     npu-name: string,
-    npu-line: string,
-    npu-area: string,
+    npu-bars: [float],
     npu-dedicated: string,
     npu-shared: string,
 }

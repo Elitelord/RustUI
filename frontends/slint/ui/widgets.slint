@@ -14,6 +14,7 @@ export component Card inherits Rectangle {
     VerticalLayout {
         padding: 12px;
         spacing: 8px;
+        alignment: start;
         @children
     }
 }
@@ -29,34 +30,26 @@ export component Kv {
     }
 }
 
-// A two-minute sparkline. `line-cmds` / `area-cmds` are SVG path data in a
-// 0..100 x 0..100 viewbox, built in Rust; "" renders nothing.
+// A two-minute sparkline, drawn as one filled column per sample so it fills
+// the card width at any size (Slint's `Path` preserves its viewbox aspect
+// ratio, so a line path won't stretch to a wide box). `bars` are normalized
+// 0..1 heights, oldest first.
 export component Sparkline inherits Rectangle {
-    in property <string> line-cmds;
-    in property <string> area-cmds;
-    in property <brush> stroke;
+    in property <[float]> bars;
     in property <brush> fill;
     height: 56px;
-    Path {
-        width: 100%;
-        height: 100%;
-        viewbox-x: 0;
-        viewbox-y: 0;
-        viewbox-width: 100;
-        viewbox-height: 100;
-        commands: root.area-cmds;
-        fill: root.fill;
-    }
-    Path {
-        width: 100%;
-        height: 100%;
-        viewbox-x: 0;
-        viewbox-y: 0;
-        viewbox-width: 100;
-        viewbox-height: 100;
-        commands: root.line-cmds;
-        stroke: root.stroke;
-        stroke-width: 1.5px;
+    clip: true;
+    HorizontalLayout {
+        spacing: 0px;
+        for v in root.bars: Rectangle {
+            horizontal-stretch: 1;
+            Rectangle {
+                width: 100%;
+                height: parent.height * v;
+                y: parent.height - self.height;
+                background: root.fill;
+            }
+        }
     }
 }
 

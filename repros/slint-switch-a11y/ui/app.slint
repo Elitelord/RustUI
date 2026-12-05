@@ -1,0 +1,30 @@
+// Minimal repro: a Switch next to the other focusable std-widgets. On Windows,
+// the UI Automation tree marks the Button, CheckBox, ComboBox and LineEdit as
+// keyboard-focusable, but NOT the Switch — even though it has a FocusScope and
+// toggles on space/enter when clicked into. So keyboard and screen-reader users
+// can't reach it by Tab.
+
+import { Switch, CheckBox, Button, ComboBox, LineEdit } from "std-widgets.slint";
+
+export component Demo inherits Window {
+    property <int> tick;
+    title: "Slint Switch a11y repro";
+    preferred-width: 320px;
+    preferred-height: 280px;
+    // A fully static window never repaints, and AccessKit only builds/refreshes
+    // its tree on a redraw, so force a periodic repaint (the lab app gets this
+    // for free from its 1 s telemetry tick).
+    Timer { interval: 500ms; running: true; triggered => { root.tick += 1; } }
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        // Tiny blinking dot: its colour depends on `tick`, which forces the
+        // repaint. Not part of the repro itself.
+        Rectangle { width: 6px; height: 6px; border-radius: 3px; background: Math.mod(root.tick, 2) == 0 ? #333333 : #555555; }
+        Button { text: "Button"; }
+        CheckBox { text: "CheckBox"; }
+        Switch { text: "Switch"; }
+        ComboBox { model: ["One", "Two"]; }
+        LineEdit { placeholder-text: "LineEdit"; }
+    }
+}

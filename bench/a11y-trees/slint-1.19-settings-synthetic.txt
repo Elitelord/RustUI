@@ -20,10 +20,10 @@ Window "TaskManager+ Lite (slint lab)"
   Text "Preferences for the lite window. Stored separately from the main app."
   Text "Refresh rate"
   Text "How often telemetry is polled. Slower saves CPU."
-  ComboBox "" [focusable]
+  ComboBox "Refresh rate" [focusable]
   Text "Default page"
   Text "Which page opens when the lite window launches."
-  ComboBox "" [focusable]
+  ComboBox "Default page" [focusable]
   Text "Always on top"
   Text "Keep the lite window above other windows (applies on next launch)."
-  Button ""
+  Button "Always on top"

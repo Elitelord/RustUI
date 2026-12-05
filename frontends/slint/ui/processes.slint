@@ -78,6 +78,7 @@ export component ProcessesPage inherits VerticalLayout {
         height: 30px;
         LineEdit {
             width: 220px;
+            accessible-label: "Filter by name";
             placeholder-text: "Filter by name…";
             text <=> root.filter;
             edited(t) => { root.filter-changed(t); }
@@ -162,69 +163,89 @@ export component ProcessesPage inherits VerticalLayout {
     // Table body.
     ListView {
         vertical-stretch: 1;
-        for row[i] in root.rows: Rectangle {
+        for row[i] in root.rows: cm := ContextMenuArea {
             height: Theme.row-height;
-            background: i == root.selected-index
-                ? Theme.selection
-                : (Math.mod(i, 2) == 1 ? Theme.stripe : transparent);
-            // a11y: Slint has no row/cell roles, so the row is a text node
-            // carrying the full line; group rows expose expand/collapse.
-            accessible-role: text;
-            accessible-label: row.label;
-            accessible-expandable: row.has-expander;
-            accessible-expanded: row.expanded;
-            accessible-action-expand => { root.toggle-group(row.group-name); }
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: i == root.selected-index
+                    ? Theme.selection
+                    : (Math.mod(i, 2) == 1 ? Theme.stripe : transparent);
+                // a11y: Slint has no row/cell roles, so the row is a text node
+                // carrying the full line; group rows expose expand/collapse.
+                accessible-role: text;
+                accessible-label: row.label;
+                accessible-expandable: row.has-expander;
+                accessible-expanded: row.expanded;
+                accessible-action-expand => { root.toggle-group(row.group-name); }
 
-            // Row click selects (below the content, so the expander wins its taps).
-            TouchArea { clicked => { root.row-clicked(i); } }
-
-            HorizontalLayout {
-                padding-left: 8px;
-                padding-right: 8px;
-                spacing: 0px;
-
-                // Name cell.
-                HorizontalLayout {
-                    horizontal-stretch: 1;
-                    min-width: Theme.name-min;
-                    spacing: 4px;
-                    padding-left: row.is-group ? 0px : 30px;
-
-                    if row.is-group && row.has-expander: TouchArea {
-                        width: 16px;
-                        mouse-cursor: pointer;
-                        clicked => { root.toggle-group(row.group-name); }
-                        Text {
-                            text: row.expanded ? "▼" : "▶";
-                            color: Theme.muted;
-                            font-size: 9px;
-                            vertical-alignment: center;
-                            horizontal-alignment: center;
+                // Left-click selects; right-click opens the menu via show(),
+                // because the row TouchArea otherwise eats the right-click
+                // (slint#12354).
+                TouchArea {
+                    pointer-event(e) => {
+                        if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                            cm.show({ x: self.mouse-x, y: self.mouse-y });
                         }
                     }
-                    if row.is-group && !row.has-expander: Rectangle { width: 16px; }
-
-                    Text {
-                        text: row.name-text;
-                        color: row.is-group ? Theme.text : Theme.muted;
-                        font-size: 12px;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        horizontal-stretch: 1;
-                    }
-                    if row.count > 1: Text {
-                        text: "(" + row.count + ")";
-                        color: Theme.muted;
-                        font-size: 12px;
-                        vertical-alignment: center;
-                    }
+                    clicked => { root.row-clicked(i); }
                 }
 
-                NumCell { width: Theme.col-cpu; text: row.cpu; fg: row.cpu-color; }
-                NumCell { width: Theme.col-mem; text: row.mem; fg: Theme.text; }
-                NumCell { width: Theme.col-gpu; text: row.gpu; fg: row.gpu-color; }
-                NumCell { width: Theme.col-disk; text: row.disk; fg: Theme.accent; }
-                NumCell { width: Theme.col-net; text: row.net; fg: Theme.accent; }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 0px;
+
+                    // Name cell.
+                    HorizontalLayout {
+                        horizontal-stretch: 1;
+                        min-width: Theme.name-min;
+                        spacing: 4px;
+                        padding-left: row.is-group ? 0px : 30px;
+
+                        if row.is-group && row.has-expander: TouchArea {
+                            width: 16px;
+                            mouse-cursor: pointer;
+                            clicked => { root.toggle-group(row.group-name); }
+                            Text {
+                                text: row.expanded ? "▼" : "▶";
+                                color: Theme.muted;
+                                font-size: 9px;
+                                vertical-alignment: center;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        if row.is-group && !row.has-expander: Rectangle { width: 16px; }
+
+                        Text {
+                            text: row.name-text;
+                            color: row.is-group ? Theme.text : Theme.muted;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        if row.count > 1: Text {
+                            text: "(" + row.count + ")";
+                            color: Theme.muted;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    NumCell { width: Theme.col-cpu; text: row.cpu; fg: row.cpu-color; }
+                    NumCell { width: Theme.col-mem; text: row.mem; fg: Theme.text; }
+                    NumCell { width: Theme.col-gpu; text: row.gpu; fg: row.gpu-color; }
+                    NumCell { width: Theme.col-disk; text: row.disk; fg: Theme.accent; }
+                    NumCell { width: Theme.col-net; text: row.net; fg: Theme.accent; }
+                }
+            }
+            Menu {
+                MenuItem { title: row.name-text; }
+                MenuItem {
+                    title: row.end-label;
+                    activated => { root.row-clicked(i); root.end-task(); }
+                }
             }
         }
     }

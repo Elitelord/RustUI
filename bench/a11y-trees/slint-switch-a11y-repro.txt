@@ -1,0 +1,6 @@
+Window "Slint Switch a11y repro"
+  Button "Button" [focusable]
+  CheckBox "CheckBox" [focusable]
+  Button "Switch"
+  ComboBox "" [focusable]
+  Edit "" [focusable]

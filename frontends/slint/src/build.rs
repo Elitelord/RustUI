@@ -226,36 +226,20 @@ pub fn build_header(s: &Snapshot) -> HeaderStats {
     }
 }
 
-/// Build the two sparkline Path command strings (line, area) for one series in
-/// a 0..100 x 0..100 viewbox. Percent series pin to 0..100; rates scale to
-/// their own maximum. Fewer than two points yields empty strings.
-fn spark(series: &Series, percent: bool) -> (SharedString, SharedString) {
+/// Normalized 0..1 column heights for one series's sparkline, oldest first.
+/// Percent series scale against 100; rates scale against their own maximum.
+fn bars(series: &Series, percent: bool) -> slint::ModelRc<f32> {
     let pts = &series.points;
-    let n = pts.len();
-    if n < 2 {
-        return (SharedString::new(), SharedString::new());
-    }
     let ymax = if percent {
         100.0
     } else {
         pts.iter().copied().fold(0.0_f64, f64::max).max(1.0)
     };
-    let x = |i: usize| i as f64 / (n as f64 - 1.0) * 100.0;
-    let y = |v: f64| (100.0 - (v / ymax * 100.0)).clamp(0.0, 100.0);
-
-    let mut line = String::new();
-    let mut area = format!("M {:.2} {:.2}", x(0), 100.0);
-    for (i, v) in pts.iter().enumerate() {
-        let (px, py) = (x(i), y(*v));
-        line.push_str(&if i == 0 {
-            format!("M {px:.2} {py:.2}")
-        } else {
-            format!(" L {px:.2} {py:.2}")
-        });
-        area.push_str(&format!(" L {px:.2} {py:.2}"));
-    }
-    area.push_str(&format!(" L {:.2} {:.2} Z", x(n - 1), 100.0));
-    (line.into(), area.into())
+    let v: Vec<f32> = pts
+        .iter()
+        .map(|&p| (p / ymax).clamp(0.0, 1.0) as f32)
+        .collect();
+    std::rc::Rc::new(slint::VecModel::from(v)).into()
 }
 
 /// "" when the flag is false, so the Slint `if value != ""` conditionals hide
@@ -269,12 +253,12 @@ fn show(cond: bool, value: impl FnOnce() -> String) -> SharedString {
 }
 
 pub fn build_perf(s: &Snapshot, hist: &History, per_core: &[CoreCpu]) -> PerfData {
-    let (cpu_line, cpu_area) = spark(&hist.cpu, true);
-    let (mem_line, mem_area) = spark(&hist.mem, true);
-    let (gpu_line, gpu_area) = spark(&hist.gpu, true);
-    let (disk_line, disk_area) = spark(&hist.disk, false);
-    let (net_line, net_area) = spark(&hist.net, false);
-    let (npu_line, npu_area) = spark(&hist.npu, true);
+    let cpu_bars = bars(&hist.cpu, true);
+    let mem_bars = bars(&hist.mem, true);
+    let gpu_bars = bars(&hist.gpu, true);
+    let disk_bars = bars(&hist.disk, false);
+    let net_bars = bars(&hist.net, false);
+    let npu_bars = bars(&hist.npu, true);
 
     let m = MemoryComposition::from_snapshot(s);
     let total = m.total.max(1.0);
@@ -292,8 +276,7 @@ pub fn build_perf(s: &Snapshot, hist: &History, per_core: &[CoreCpu]) -> PerfDat
         // CPU
         cpu_value: format!("{:.1}%", s.cpu_usage_percent).into(),
         cpu_name: s.cpu_name.clone().into(),
-        cpu_line,
-        cpu_area,
+        cpu_bars,
         cores: s.core_count.to_string().into(),
         threads: s.thread_count.to_string().into(),
         base: show(s.cpu_base_frequency_mhz > 0.0, || ghz(s.cpu_base_frequency_mhz)),
@@ -311,8 +294,7 @@ pub fn build_perf(s: &Snapshot, hist: &History, per_core: &[CoreCpu]) -> PerfDat
             s.mem_percent()
         )
         .into(),
-        mem_line,
-        mem_area,
+        mem_bars,
         mem_in_use_frac: (m.in_use / total) as f32,
         mem_modified_frac: (m.modified / total) as f32,
         mem_cached_frac: (m.cached / total) as f32,
@@ -336,8 +318,7 @@ pub fn build_perf(s: &Snapshot, hist: &History, per_core: &[CoreCpu]) -> PerfDat
         // GPU
         gpu_value: format!("{:.1}%", s.gpu_usage_percent).into(),
         gpu_name: s.gpu_name.clone().into(),
-        gpu_line,
-        gpu_area,
+        gpu_bars,
         gpu_type: if s.gpu_is_integrated {
             "Integrated".into()
         } else {
@@ -366,16 +347,14 @@ pub fn build_perf(s: &Snapshot, hist: &History, per_core: &[CoreCpu]) -> PerfDat
         }),
         // Disk
         disk_value: fmt::rate(s.disk_read_per_sec + s.disk_write_per_sec).into(),
-        disk_line,
-        disk_area,
+        disk_bars,
         disk_read: fmt::rate(s.disk_read_per_sec).into(),
         disk_write: fmt::rate(s.disk_write_per_sec).into(),
         disk_active: format!("{:.0}%", s.disk_active_percent).into(),
         disk_queue: format!("{:.2}", s.disk_queue_length as f64).into(),
         // Network
         net_value: fmt::rate(s.net_send_per_sec + s.net_recv_per_sec).into(),
-        net_line,
-        net_area,
+        net_bars,
         net_send: fmt::rate(s.net_send_per_sec).into(),
         net_recv: fmt::rate(s.net_recv_per_sec).into(),
         net_link: show(s.net_link_speed_bps > 0.0, || fmt::rate(s.net_link_speed_bps)),
@@ -383,8 +362,7 @@ pub fn build_perf(s: &Snapshot, hist: &History, per_core: &[CoreCpu]) -> PerfDat
         npu_present: s.npu_present,
         npu_value: format!("{:.1}%", s.npu_usage_percent).into(),
         npu_name: s.npu_name.clone().into(),
-        npu_line,
-        npu_area,
+        npu_bars,
         npu_dedicated: show(s.npu_dedicated_total_bytes > 0, || {
             format!(
                 "{} / {}",

@@ -45,7 +45,7 @@ export component PerformancePage inherits ScrollView {
         // CPU
         Card {
             Head { title: "CPU"; subtitle: root.data.cpu-name; value: root.data.cpu-value; value-color: Theme.cpu; }
-            Sparkline { line-cmds: root.data.cpu-line; area-cmds: root.data.cpu-area; stroke: Theme.cpu; fill: Theme.cpu.with-alpha(0.3); }
+            Sparkline { bars: root.data.cpu-bars; fill: Theme.cpu; }
             Details {
                 Kv { key: "Cores"; value: root.data.cores; }
                 Kv { key: "Threads"; value: root.data.threads; }
@@ -62,7 +62,7 @@ export component PerformancePage inherits ScrollView {
         // Memory
         Card {
             Head { title: "Memory"; value: root.data.mem-value; value-color: Theme.memory; }
-            Sparkline { line-cmds: root.data.mem-line; area-cmds: root.data.mem-area; stroke: Theme.memory; fill: Theme.memory.with-alpha(0.3); }
+            Sparkline { bars: root.data.mem-bars; fill: Theme.memory; }
             StackedBar {
                 in-use: root.data.mem-in-use-frac;
                 modified: root.data.mem-modified-frac;
@@ -85,7 +85,7 @@ export component PerformancePage inherits ScrollView {
         // GPU
         Card {
             Head { title: "GPU"; subtitle: root.data.gpu-name; value: root.data.gpu-value; value-color: Theme.gpu; }
-            Sparkline { line-cmds: root.data.gpu-line; area-cmds: root.data.gpu-area; stroke: Theme.gpu; fill: Theme.gpu.with-alpha(0.3); }
+            Sparkline { bars: root.data.gpu-bars; fill: Theme.gpu; }
             Details {
                 Kv { key: "Type"; value: root.data.gpu-type; }
                 if root.data.gpu-vram != "": Kv { key: "VRAM"; value: root.data.gpu-vram; }
@@ -99,7 +99,7 @@ export component PerformancePage inherits ScrollView {
         // Disk
         Card {
             Head { title: "Disk"; value: root.data.disk-value; value-color: Theme.disk; }
-            Sparkline { line-cmds: root.data.disk-line; area-cmds: root.data.disk-area; stroke: Theme.disk; fill: Theme.disk.with-alpha(0.3); }
+            Sparkline { bars: root.data.disk-bars; fill: Theme.disk; }
             Details {
                 Kv { key: "Read"; value: root.data.disk-read; }
                 Kv { key: "Write"; value: root.data.disk-write; }
@@ -111,7 +111,7 @@ export component PerformancePage inherits ScrollView {
         // Network
         Card {
             Head { title: "Network"; value: root.data.net-value; value-color: Theme.network; }
-            Sparkline { line-cmds: root.data.net-line; area-cmds: root.data.net-area; stroke: Theme.network; fill: Theme.network.with-alpha(0.3); }
+            Sparkline { bars: root.data.net-bars; fill: Theme.network; }
             Details {
                 Kv { key: "Send"; value: root.data.net-send; }
                 Kv { key: "Receive"; value: root.data.net-recv; }
@@ -122,7 +122,7 @@ export component PerformancePage inherits ScrollView {
         // NPU (only when present)
         if root.data.npu-present: Card {
             Head { title: "NPU"; subtitle: root.data.npu-name; value: root.data.npu-value; value-color: Theme.npu; }
-            Sparkline { line-cmds: root.data.npu-line; area-cmds: root.data.npu-area; stroke: Theme.npu; fill: Theme.npu.with-alpha(0.3); }
+            Sparkline { bars: root.data.npu-bars; fill: Theme.npu; }
             Details {
                 if root.data.npu-dedicated != "": Kv { key: "Dedicated"; value: root.data.npu-dedicated; }
                 if root.data.npu-shared != "": Kv { key: "Shared"; value: root.data.npu-shared; }

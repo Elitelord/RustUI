@@ -31,7 +31,9 @@ export global Theme {
 
     // Fonts.
     out property <string> ui-font: "Segoe UI Variable";
-    out property <string> mono-font: "Cascadia Mono";
+    // Consolas ships with every Windows install, so numeric cells never fall
+    // back to a proportional face.
+    out property <string> mono-font: "Consolas";
 
     // Process-table column widths. Name flexes; the rest are fixed.
     out property <length> col-cpu: 80px;
