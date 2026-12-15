@@ -1,0 +1,13 @@
+[package]
+name = "slint-idle"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+# Matches the lab (frontends/slint): slint 1.19 with default features
+# (backend-winit + renderer-femtovg). A static window, no timers, no model —
+# isolates Slint's own idle wake cost from the lab's refresh poller.
+[dependencies]
+slint = "1.19"

@@ -1,0 +1,13 @@
+[package]
+name = "egui-idle"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+# Matches the lab (frontends/egui): eframe 0.36, glow renderer, default fonts,
+# no other default features. A static label, reactive mode (no request_repaint),
+# so it only paints on input — the baseline idle a redraw-gated app should hit.
+[dependencies]
+eframe = { version = "0.36", default-features = false, features = ["glow", "default_fonts"] }
